@@ -11,8 +11,8 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [report, setReport] = useState(null);
 
-  // ✅ message should be an object (fix crash)
-  const [msg, setMsg] = useState({ text: "", type: "" });
+  // message: { type: "success" | "error", text: string } | null
+  const [msg, setMsg] = useState(null);
 
   // form state
   const [pName, setPName] = useState("");
@@ -30,312 +30,305 @@ export default function App() {
   }, []);
 
   async function loadProducts() {
-    const data = await getProducts();
-    if (data.ok) setProducts(data.products);
+    try {
+      const data = await getProducts();
+      console.log("getProducts response:", data);
+      if (data.ok) {
+        setProducts(data.products || []);
+      } else {
+        setMsg({
+          type: "error",
+          text: data.error || "Failed to load products",
+        });
+      }
+    } catch (err) {
+      console.error("getProducts error:", err);
+      setMsg({
+        type: "error",
+        text: "Server connect agala (products). Backend run pannirukkiya?",
+      });
+    }
   }
 
   async function loadReport() {
-    const data = await getCurrentStockReport();
-    if (data.ok) setReport(data.summary);
+    try {
+      const data = await getCurrentStockReport();
+      console.log("getCurrentStockReport response:", data);
+      if (data.ok) {
+        setReport(data.summary || null);
+      } else {
+        setMsg({ type: "error", text: data.error || "Failed to load report" });
+      }
+    } catch (err) {
+      console.error("getCurrentStockReport error:", err);
+      setMsg({
+        type: "error",
+        text: "Server connect agala (report). Backend run pannirukkiya?",
+      });
+    }
   }
 
+  // -------- ADD PRODUCT --------
   async function addProduct(e) {
     e.preventDefault();
 
-    const res = await createProduct({
-      name: pName,
-      sku: pSku,
-      category: pCategory,
-      unitPrice: Number(pPrice),
-    });
+    // basic validation
+    if (!pName || !pSku || !pCategory || !pPrice) {
+      setMsg({ type: "error", text: "⚠️ All product fields required." });
+      return;
+    }
 
-    if (res.ok) {
-      setMsg({ type: "success", text: "🎉 Product added!" });
-      setPName("");
-      setPSku("");
-      setPCategory("");
-      setPPrice("");
-      loadProducts();
-      loadReport();
-    } else {
-      setMsg({ type: "error", text: "❌ Failed to add product!" });
+    try {
+      const payload = {
+        name: pName,
+        sku: pSku,
+        category: pCategory,
+        unitPrice: Number(pPrice),
+      };
+
+      console.log("createProduct payload:", payload);
+
+      const res = await createProduct(payload);
+      console.log("createProduct response:", res);
+
+      if (res.ok) {
+        setMsg({ type: "success", text: "🎉 Product added!" });
+        setPName("");
+        setPSku("");
+        setPCategory("");
+        setPPrice("");
+        await loadProducts();
+        await loadReport();
+      } else {
+        setMsg({
+          type: "error",
+          text: res.error || "❌ Failed to create product.",
+        });
+      }
+    } catch (err) {
+      console.error("createProduct error:", err);
+      setMsg({
+        type: "error",
+        text: "❌ Product create panna mudiyala. Backend / API_BASE check pannunga.",
+      });
     }
   }
 
+  // -------- STOCK IN --------
   async function addStock(e) {
     e.preventDefault();
-    if (!productId || !qtyIn) return;
 
-    const res = await stockIn({
-      productId,
-      quantity: Number(qtyIn),
-    });
-    if (res.ok) {
-      setMsg({ type: "success", text: "🔼 Stock added!" });
-      setQtyIn("");
-      loadProducts();
-      loadReport();
-    } else {
-      setMsg({ type: "error", text: "❌ Failed to add stock!" });
+    if (!productId) {
+      setMsg({ type: "error", text: "⚠️ Select a product first." });
+      return;
+    }
+    if (!qtyIn || Number(qtyIn) <= 0) {
+      setMsg({ type: "error", text: "⚠️ Qty In must be > 0." });
+      return;
+    }
+
+    try {
+      const payload = {
+        productId,
+        quantity: Number(qtyIn),
+      };
+      console.log("stockIn payload:", payload);
+
+      const res = await stockIn(payload);
+      console.log("stockIn response:", res);
+
+      if (res.ok) {
+        setMsg({ type: "success", text: "🔼 Stock added!" });
+        setQtyIn("");
+        await loadProducts();
+        await loadReport();
+      } else {
+        setMsg({
+          type: "error",
+          text: res.error || "❌ Failed to add stock.",
+        });
+      }
+    } catch (err) {
+      console.error("stockIn error:", err);
+      setMsg({
+        type: "error",
+        text: "❌ Stock add panna mudiyala. Backend check pannunga.",
+      });
     }
   }
 
+  // -------- STOCK OUT --------
   async function removeStock(e) {
     e.preventDefault();
-    if (!productId || !qtyOut) return;
 
-    const res = await stockOut({
-      productId,
-      quantity: Number(qtyOut),
-    });
-    if (res.ok) {
-      setMsg({ type: "success", text: "🔽 Stock removed!" });
-      setQtyOut("");
-      loadProducts();
-      loadReport();
-    } else {
-      setMsg({ type: "error", text: "❌ Failed to remove stock!" });
+    if (!productId) {
+      setMsg({ type: "error", text: "⚠️ Select a product first." });
+      return;
+    }
+    if (!qtyOut || Number(qtyOut) <= 0) {
+      setMsg({ type: "error", text: "⚠️ Qty Out must be > 0." });
+      return;
+    }
+
+    try {
+      const payload = {
+        productId,
+        quantity: Number(qtyOut),
+      };
+      console.log("stockOut payload:", payload);
+
+      const res = await stockOut(payload);
+      console.log("stockOut response:", res);
+
+      if (res.ok) {
+        setMsg({ type: "success", text: "🔽 Stock removed!" });
+        setQtyOut("");
+        await loadProducts();
+        await loadReport();
+      } else {
+        setMsg({
+          type: "error",
+          text: res.error || "❌ Failed to remove stock.",
+        });
+      }
+    } catch (err) {
+      console.error("stockOut error:", err);
+      setMsg({
+        type: "error",
+        text: "❌ Stock remove panna mudiyala. Backend check pannunga.",
+      });
     }
   }
 
   return (
-    <div className="app-root">
-      {/* Top hero / header */}
-      <header className="app-header">
-        <div className="app-header-left">
-          <div className="app-logo-circle">IM</div>
-          <div>
-            <h1 className="app-title">Inventory Manager</h1>
-            <p className="app-subtitle">
-              Simple, colorful dashboard to manage products & stock.
-            </p>
+    <div className="container">
+      <h1> 🛍️Stock Inventory </h1>
+      <p style={{ color: "#fff", marginBottom: 20 }}>
+        Add products, control stock, and view colorful analytics!
+      </p>
+
+      {msg && <div className={`message ${msg.type}`}>{msg.text}</div>}
+
+      {/* Add Product */}
+      <div className="card">
+        <h2>➕ Add Product</h2>
+        <form onSubmit={addProduct}>
+          <div className="form-row">
+            <input
+              placeholder="Product Name"
+              value={pName}
+              onChange={(e) => setPName(e.target.value)}
+            />
+            <input
+              placeholder="SKU"
+              value={pSku}
+              onChange={(e) => setPSku(e.target.value)}
+            />
+            <input
+              placeholder="Category"
+              value={pCategory}
+              onChange={(e) => setPCategory(e.target.value)}
+            />
+            <input
+              type="number"
+              placeholder="Unit Price"
+              value={pPrice}
+              onChange={(e) => setPPrice(e.target.value)}
+            />
           </div>
+          <button className="btn btn-primary">✨ Create Product</button>
+        </form>
+      </div>
+
+      {/* Stock */}
+      <div className="card">
+        <h2>📦 Stock Management</h2>
+        <select
+          value={productId}
+          onChange={(e) => setProductId(e.target.value)}
+          style={{ marginBottom: 20, width: "100%" }}
+        >
+          <option value="">-- Select Product --</option>
+          {products.map((p) => (
+            <option key={p._id} value={p._id}>
+              {p.name} ({p.sku})
+            </option>
+          ))}
+        </select>
+
+        <div className="form-row">
+          <form onSubmit={addStock}>
+            <input
+              type="number"
+              placeholder="Qty In"
+              value={qtyIn}
+              onChange={(e) => setQtyIn(e.target.value)}
+            />
+            <button className="btn btn-success" disabled={!productId}>
+              🔼 Add
+            </button>
+          </form>
+
+          <form onSubmit={removeStock}>
+            <input
+              type="number"
+              placeholder="Qty Out"
+              value={qtyOut}
+              onChange={(e) => setQtyOut(e.target.value)}
+            />
+            <button className="btn btn-danger" disabled={!productId}>
+              🔽 Remove
+            </button>
+          </form>
         </div>
+      </div>
 
-        {report && (
-          <div className="app-header-stats">
-            <div className="pill pill-blue">
-              <span className="pill-label">Products</span>
-              <span className="pill-value">{report.totalProducts}</span>
-            </div>
-            <div className="pill pill-green">
-              <span className="pill-label">Total Qty</span>
-              <span className="pill-value">{report.totalQuantity}</span>
-            </div>
-            <div className="pill pill-purple">
-              <span className="pill-label">Stock Value</span>
-              <span className="pill-value">₹{report.totalValue}</span>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Main content */}
-      <main className="app-main">
-        {msg.text && (
-          <div
-            className={`toast ${
-              msg.type === "success" ? "toast-ok" : "toast-error"
-            }`}
-          >
-            {msg.text}
-          </div>
-        )}
-
-        {/* Row 1: Add product + Stock Management */}
-        <section className="grid-2">
-          {/* Add Product */}
-          <div className="card">
-            <div className="card-header-row">
-              <div>
-                <h2 className="card-title">➕ Add Product</h2>
-                <p className="card-subtitle">
-                  Create a new item with SKU, category & price.
-                </p>
-              </div>
-              <span className="card-badge">Step 1</span>
-            </div>
-
-            <form onSubmit={addProduct} className="form">
-              <div className="form-row">
-                <div className="field">
-                  <label>Product Name</label>
-                  <input
-                    placeholder="e.g. Parle G Biscuits"
-                    value={pName}
-                    onChange={(e) => setPName(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>SKU</label>
-                  <input
-                    placeholder="e.g. PRL-001"
-                    value={pSku}
-                    onChange={(e) => setPSku(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="form-row">
-                <div className="field">
-                  <label>Category</label>
-                  <input
-                    placeholder="e.g. Snacks / Grocery"
-                    value={pCategory}
-                    onChange={(e) => setPCategory(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Unit Price (₹)</label>
-                  <input
-                    type="number"
-                    placeholder="e.g. 25"
-                    value={pPrice}
-                    onChange={(e) => setPPrice(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <button className="btn btn-primary">✨ Create Product</button>
-            </form>
-          </div>
-
-          {/* Stock Management */}
-          <div className="card">
-            <div className="card-header-row">
-              <div>
-                <h2 className="card-title">📦 Stock Management</h2>
-                <p className="card-subtitle">
-                  Select a product and adjust stock in / out.
-                </p>
-              </div>
-              <span className="card-badge badge-secondary">Step 2</span>
-            </div>
-
-            <div className="field">
-              <label>Choose Product</label>
-              <select
-                value={productId}
-                onChange={(e) => setProductId(e.target.value)}
-              >
-                <option value="">-- Select Product --</option>
+      {/* Products */}
+      <div className="card">
+        <h2>📋 Products</h2>
+        {products.length === 0 ? (
+          <p>No products yet.</p>
+        ) : (
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>SKU</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                </tr>
+              </thead>
+              <tbody>
                 {products.map((p) => (
-                  <option key={p._id} value={p._id}>
-                    {p.name} ({p.sku})
-                  </option>
+                  <tr key={p._id}>
+                    <td>{p.name}</td>
+                    <td>{p.sku}</td>
+                    <td>{p.category}</td>
+                    <td>₹{p.unitPrice}</td>
+                    <td>{p.currentStock}</td>
+                  </tr>
                 ))}
-              </select>
-            </div>
-
-            <div className="stock-actions">
-              <form className="stock-form" onSubmit={addStock}>
-                <label>Stock In</label>
-                <div className="inline-input">
-                  <input
-                    type="number"
-                    placeholder="Qty In"
-                    value={qtyIn}
-                    onChange={(e) => setQtyIn(e.target.value)}
-                  />
-                  <button className="btn btn-success" disabled={!productId}>
-                    🔼 Add
-                  </button>
-                </div>
-              </form>
-
-              <form className="stock-form" onSubmit={removeStock}>
-                <label>Stock Out</label>
-                <div className="inline-input">
-                  <input
-                    type="number"
-                    placeholder="Qty Out"
-                    value={qtyOut}
-                    onChange={(e) => setQtyOut(e.target.value)}
-                  />
-                  <button className="btn btn-danger" disabled={!productId}>
-                    🔽 Remove
-                  </button>
-                </div>
-              </form>
-            </div>
+              </tbody>
+            </table>
           </div>
-        </section>
+        )}
+      </div>
 
-        {/* Row 2: Products table + Summary */}
-        <section className="grid-2">
-          {/* Products */}
-          <div className="card">
-            <div className="card-header-row">
-              <div>
-                <h2 className="card-title">📋 Products</h2>
-                <p className="card-subtitle">
-                  List of all items with current stock.
-                </p>
-              </div>
-            </div>
-
-            {products.length === 0 ? (
-              <p>No products yet. Start by adding one above.</p>
-            ) : (
-              <div className="table-wrapper">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>SKU</th>
-                      <th>Category</th>
-                      <th>Price (₹)</th>
-                      <th>Stock</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {products.map((p) => (
-                      <tr key={p._id}>
-                        <td>{p.name}</td>
-                        <td>{p.sku}</td>
-                        <td>{p.category}</td>
-                        <td>{p.unitPrice}</td>
-                        <td>{p.currentStock}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Summary */}
-          <div className="card">
-            <div className="card-header-row">
-              <div>
-                <h2 className="card-title">📊 Stock Summary</h2>
-                <p className="card-subtitle">
-                  Quick overview of total products, quantity and value.
-                </p>
-              </div>
-            </div>
-
-            {report ? (
-              <div className="summary-grid">
-                <div className="summary-card">
-                  <span className="summary-label">Total Products</span>
-                  <span className="summary-value">{report.totalProducts}</span>
-                </div>
-                <div className="summary-card">
-                  <span className="summary-label">Total Quantity</span>
-                  <span className="summary-value">{report.totalQuantity}</span>
-                </div>
-                <div className="summary-card">
-                  <span className="summary-label">Total Value</span>
-                  <span className="summary-value">₹{report.totalValue}</span>
-                </div>
-              </div>
-            ) : (
-              <p>No summary data yet.</p>
-            )}
-          </div>
-        </section>
-      </main>
+      {/* Report */}
+      <div className="card">
+        <h2>📊 Stock Summary</h2>
+        {report ? (
+          <p>
+            <strong>Total Products:</strong> {report.totalProducts} |{" "}
+            <strong>Qty:</strong> {report.totalQuantity} |{" "}
+            <strong>Value:</strong> ₹{report.totalValue}
+          </p>
+        ) : (
+          <p>No data.</p>
+        )}
+      </div>
     </div>
   );
 }
