@@ -1,38 +1,59 @@
+// src/api.js (or wherever this file is)
 const API_BASE = "http://localhost:5000";
 
+async function request(path, options = {}) {
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    // debug – you can remove later
+    console.log("API:", path, "status:", res.status, "data:", data);
+
+    return { ok: res.ok, status: res.status, ...data };
+  } catch (err) {
+    console.error("API error:", path, err);
+    return { ok: false, status: 0, error: err.message };
+  }
+}
+
 export async function getProducts() {
-  const res = await fetch(`${API_BASE}/api/products`);
-  return res.json();
+  const res = await request("/api/products");
+  // App expects { ok, products }
+  return {
+    ok: res.ok,
+    products: res.products ?? res.data ?? [],
+  };
 }
 
 export async function createProduct(payload) {
-  const res = await fetch(`${API_BASE}/api/products`, {
+  return request("/api/products", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return res.json();
 }
 
 export async function stockIn(payload) {
-  const res = await fetch(`${API_BASE}/api/stock/in`, {
+  return request("/api/stock/in", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return res.json();
 }
 
 export async function stockOut(payload) {
-  const res = await fetch(`${API_BASE}/api/stock/out`, {
+  return request("/api/stock/out", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return res.json();
 }
 
 export async function getCurrentStockReport() {
-  const res = await fetch(`${API_BASE}/api/reports/current-stock`);
-  return res.json();
+  const res = await request("/api/reports/current-stock");
+  return {
+    ok: res.ok,
+    summary: res.summary ?? res.data ?? null,
+  };
 }
